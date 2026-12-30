@@ -26,12 +26,16 @@
     }
     #hud {
       position: fixed; top: 10px; left: 10px; color: #fff;
-      background: rgba(0,0,0,0.72); padding: 8px 12px; border-radius: 10px;
-      font-size: 12px; border: 1px solid rgba(46,204,113,0.5); z-index: 10;
-      line-height: 1.4;
+      background: rgba(0,0,0,0.75); padding: 8px 12px; border-radius: 10px;
+      font-size: 11px; border: 1px solid rgba(46,204,113,0.5); z-index: 10;
+      line-height: 1.45; min-width: 150px;
     }
+    #fuel-bar-bg {
+      width: 100%; height: 6px; background: #333; border-radius: 4px; margin-top: 3px; overflow: hidden;
+    }
+    #fuel-bar { width: 100%; height: 100%; background: #f1c40f; }
     #minimap {
-      position: fixed; top: 82px; left: 10px; width: 96px; height: 96px;
+      position: fixed; top: 108px; left: 10px; width: 96px; height: 96px;
       border-radius: 10px; border: 2px solid rgba(46,204,113,0.7);
       background: rgba(15,20,25,0.85); z-index: 10;
     }
@@ -50,13 +54,20 @@
       color: #000; font-weight: bold; font-size: 11px; cursor: pointer;
     }
     #time-btn { background: #34495e !important; color: #fff !important; }
+    #color-btn { background: #9b59b6 !important; color: #fff !important; }
     #players-list { font-size: 10px; color: #a3e4d7; max-height: 45px; overflow-y: auto; }
+    #toast {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      background: rgba(0,0,0,0.8); color: #2ecc71; padding: 10px 18px;
+      border-radius: 10px; font-weight: bold; font-size: 15px; z-index: 50;
+      display: none; border: 1px solid #2ecc71;
+    }
     #chat-box {
       position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
       width: 240px; z-index: 10; display: flex; flex-direction: column; gap: 4px;
     }
     #chat-log {
-      max-height: 60px; overflow-y: auto; font-size: 11px; color: #fff;
+      max-height: 55px; overflow-y: auto; font-size: 11px; color: #fff;
       text-shadow: 1px 1px 2px #000; padding: 0 4px;
     }
     #chat-row { display: flex; gap: 4px; }
@@ -71,21 +82,25 @@
     #controls {
       position: fixed; bottom: 16px; left: 0; right: 0;
       display: flex; justify-content: space-between; align-items: center;
-      padding: 0 16px; z-index: 10;
+      padding: 0 12px; z-index: 10;
     }
-    .btn-group { display: flex; gap: 10px; align-items: center; }
+    .btn-group { display: flex; gap: 8px; align-items: center; }
     .btn {
-      width: 58px; height: 58px; border-radius: 50%;
+      width: 54px; height: 54px; border-radius: 50%;
       background: rgba(255,255,255,0.18); color: #fff;
-      border: 2px solid rgba(255,255,255,0.45); font-size: 20px;
+      border: 2px solid rgba(255,255,255,0.45); font-size: 19px;
       display: flex; align-items: center; justify-content: center;
       backdrop-filter: blur(4px); touch-action: none;
     }
     .btn:active { background: rgba(46, 204, 113, 0.75); }
     #toggle-car {
-      width: auto; padding: 0 14px; height: 42px; border-radius: 20px;
-      font-size: 13px; font-weight: bold; background: rgba(241,196,15,0.85);
+      width: auto; padding: 0 12px; height: 40px; border-radius: 20px;
+      font-size: 12px; font-weight: bold; background: rgba(241,196,15,0.9);
       color: #000; border: 2px solid #fff;
+    }
+    #horn-btn {
+      width: 40px; height: 40px; font-size: 16px;
+      background: rgba(231,76,60,0.85); border: 2px solid #fff;
     }
   </style>
 </head>
@@ -99,10 +114,14 @@
     </div>
   </div>
 
+  <div id="toast"></div>
+
   <div id="hud">
     <b>Bursa Online</b> <span style="color:#2ecc71;">● 16 BRS 16</span><br>
-    <span id="mode-label">Araçta</span> | Hız: <span id="speed">0</span> km/h<br>
-    Çevrimiçi: <span id="online-count">1</span> kişi
+    💰 <span id="money">500</span> ₺ | <span id="mode-label">Araçta</span><br>
+    Hız: <span id="speed">0</span> km/h | Çevrimiçi: <span id="online-count">1</span><br>
+    ⛽ Yakıt: <span id="fuel-text">100</span>%
+    <div id="fuel-bar-bg"><div id="fuel-bar"></div></div>
   </div>
 
   <canvas id="minimap" width="96" height="96"></canvas>
@@ -112,6 +131,7 @@
     <input type="text" id="peer-id-input" placeholder="Arkadaş ID">
     <button id="connect-btn">Odaya Bağlan</button>
     <button id="time-btn">🌙 Gece / Gündüz</button>
+    <button id="color-btn">🎨 Araç Rengi</button>
     <div id="mp-status" style="color:#ccc;">Tek başınasın</div>
     <div id="players-list"></div>
   </div>
@@ -129,7 +149,10 @@
       <div class="btn" id="left">◀</div>
       <div class="btn" id="right">▶</div>
     </div>
-    <div class="btn" id="toggle-car">İN / BİN</div>
+    <div class="btn-group">
+      <div class="btn" id="toggle-car">İN / BİN</div>
+      <div class="btn" id="horn-btn">📢</div>
+    </div>
     <div class="btn-group">
       <div class="btn" id="brake">▼</div>
       <div class="btn" id="gas">▲</div>
@@ -140,6 +163,47 @@
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <script>
     let myName = 'Oyuncu';
+    let money = 500;
+    let fuel = 100;
+    let carBodyMesh = null;
+    const carColors = [0x2ecc71, 0xe74c3c, 0x3498db, 0xf1c40f, 0x111111, 0xffffff];
+    let colorIdx = 0;
+
+    // Ses Sistemi (Web Audio API - Sıfır dosya)
+    let audioCtx = null;
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    function playHorn() {
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth'; osc.frequency.value = 320;
+      gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+    }
+    function playCash() {
+      initAudio();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(523, audioCtx.currentTime);
+      osc.frequency.setValueAtTime(784, audioCtx.currentTime + 0.1);
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.3);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.3);
+    }
+    document.getElementById('horn-btn').addEventListener('touchstart', (e) => { e.preventDefault(); playHorn(); });
+    document.getElementById('horn-btn').addEventListener('click', playHorn);
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      setTimeout(() => { t.style.display = 'none'; }, 2200);
+    }
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.Fog(0x87ceeb, 90, 290);
@@ -201,6 +265,36 @@
       }
     }
 
+    // Benzinlik (Sarı/Kırmızı İstasyon)
+    const gasStationPos = { x: 0, z: -60 };
+    const gsRing = new THREE.Mesh(
+      new THREE.RingGeometry(4.2, 5.2, 32),
+      new THREE.MeshBasicMaterial({ color: 0xf1c40f, side: THREE.DoubleSide })
+    );
+    gsRing.rotation.x = -Math.PI / 2;
+    gsRing.position.set(gasStationPos.x, 0.08, gasStationPos.z);
+    scene.add(gsRing);
+    const gsSign = new THREE.Mesh(
+      new THREE.BoxGeometry(4, 2, 0.4),
+      new THREE.MeshBasicMaterial({ color: 0xe74c3c })
+    );
+    gsSign.position.set(gasStationPos.x + 9, 4, gasStationPos.z);
+    scene.add(gsSign);
+
+    // Kargo / Taksi Görev Noktası (Yeşil Halka)
+    const missionPoints = [
+      { x: 60, z: -120 }, { x: -120, z: 60 }, { x: 120, z: 120 },
+      { x: -60, z: -180 }, { x: 180, z: 0 }, { x: -180, z: -60 }
+    ];
+    let missionIdx = 0;
+    const missionRing = new THREE.Mesh(
+      new THREE.RingGeometry(4.0, 5.2, 32),
+      new THREE.MeshBasicMaterial({ color: 0x2ecc71, side: THREE.DoubleSide })
+    );
+    missionRing.rotation.x = -Math.PI / 2;
+    missionRing.position.set(missionPoints[0].x, 0.1, missionPoints[0].z);
+    scene.add(missionRing);
+
     const buildingBoxes = [];
     const buildingColors = [0xd9c3a3, 0xc8b5a6, 0xb5bec9, 0xe0d6c3, 0x9fa8a3, 0xd4a373];
     const windowMat = new THREE.MeshBasicMaterial({ color: 0x3a6ea5 });
@@ -234,22 +328,20 @@
     function createNameSprite(text, color) {
       const c = document.createElement('canvas'); c.width = 256; c.height = 64;
       const ctx = c.getContext('2d');
-      ctx.fillStyle = 'rgba(0,0,0,0.65)';
-      ctx.fillRect(10, 10, 236, 44);
-      ctx.strokeStyle = color || '#2ecc71'; ctx.lineWidth = 3;
-      ctx.strokeRect(10, 10, 236, 44);
+      ctx.fillStyle = 'rgba(0,0,0,0.65)'; ctx.fillRect(10, 10, 236, 44);
+      ctx.strokeStyle = color || '#2ecc71'; ctx.lineWidth = 3; ctx.strokeRect(10, 10, 236, 44);
       ctx.fillStyle = '#fff'; ctx.font = 'bold 26px sans-serif';
       ctx.textAlign = 'center'; ctx.fillText(text, 128, 41);
-      const tex = new THREE.CanvasTexture(c);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
       sprite.scale.set(4.2, 1.05, 1);
       return sprite;
     }
 
-    function createCar(colorHex) {
+    function createCar(colorHex, isPlayerCar) {
       const group = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 4.6), new THREE.MeshLambertMaterial({ color: colorHex }));
       body.position.y = 0.75; group.add(body);
+      if (isPlayerCar) carBodyMesh = body;
       const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 2.3), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }));
       cabin.position.set(0, 1.45, -0.15); group.add(cabin);
       const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16);
@@ -281,15 +373,20 @@
     pHead.position.y = 1.85; player.add(pHead);
     player.visible = false; scene.add(player);
 
-    const car = createCar(0x2ecc71);
+    const car = createCar(carColors[0], true);
     scene.add(car);
-    let myTagCar = null;
-    let myTagPlayer = null;
+    let myTagCar = null; let myTagPlayer = null;
+
+    document.getElementById('color-btn').addEventListener('click', () => {
+      colorIdx = (colorIdx + 1) % carColors.length;
+      if (carBodyMesh) carBodyMesh.material.color.setHex(carColors[colorIdx]);
+      showToast('Araç rengi değişti!');
+    });
 
     const aiCars = [];
     const aiColors = [0xe74c3c, 0xf1c40f, 0xffffff, 0x9b59b6, 0x34495e];
     for (let i = 0; i < 6; i++) {
-      const ac = createCar(aiColors[i % aiColors.length]);
+      const ac = createCar(aiColors[i % aiColors.length], false);
       const axis = i % 2 === 0 ? 'z' : 'x';
       const roadLine = (i - 2) * 60;
       const startPos = (Math.random() - 0.5) * 300;
@@ -322,25 +419,20 @@
     function updatePlayersUI() {
       const list = document.getElementById('players-list');
       const names = [`● ${myName} (Sen)`];
-      Object.keys(connections).forEach(pid => {
-        names.push(`● ${remoteNames[pid] || pid}`);
-      });
+      Object.keys(connections).forEach(pid => { names.push(`● ${remoteNames[pid] || pid}`); });
       list.innerHTML = names.join('<br>');
       document.getElementById('online-count').textContent = 1 + Object.keys(connections).length;
     }
 
     document.getElementById('start-btn').addEventListener('click', () => {
+      initAudio();
       const val = document.getElementById('player-name-input').value.trim();
       myName = val || 'Bursalı';
       document.getElementById('name-overlay').style.display = 'none';
       if (myTagCar) car.remove(myTagCar);
-      myTagCar = createNameSprite(myName, '#2ecc71');
-      myTagCar.position.set(0, 2.7, 0);
-      car.add(myTagCar);
+      myTagCar = createNameSprite(myName, '#2ecc71'); myTagCar.position.set(0, 2.7, 0); car.add(myTagCar);
       if (myTagPlayer) player.remove(myTagPlayer);
-      myTagPlayer = createNameSprite(myName, '#2ecc71');
-      myTagPlayer.position.set(0, 2.8, 0);
-      player.add(myTagPlayer);
+      myTagPlayer = createNameSprite(myName, '#2ecc71'); myTagPlayer.position.set(0, 2.8, 0); player.add(myTagPlayer);
       updatePlayersUI();
     });
 
@@ -350,7 +442,6 @@
       div.innerHTML = `<b style="color:#2ecc71;">${sender}:</b> ${text}`;
       log.appendChild(div); log.scrollTop = log.scrollHeight;
     }
-
     document.getElementById('chat-send').addEventListener('click', () => {
       const inp = document.getElementById('chat-input');
       const msg = inp.value.trim();
@@ -365,10 +456,7 @@
     function setupConnection(conn) {
       conn.on('open', () => {
         connections[conn.peer] = conn;
-        if (!remoteCars[conn.peer]) {
-          remoteCars[conn.peer] = createCar(0x3498db);
-          scene.add(remoteCars[conn.peer]);
-        }
+        if (!remoteCars[conn.peer]) { remoteCars[conn.peer] = createCar(0x3498db, false); scene.add(remoteCars[conn.peer]); }
         conn.send({ type: 'hello', name: myName });
         document.getElementById('mp-status').textContent = 'Bağlandı!';
         document.getElementById('mp-status').style.color = '#2ecc71';
@@ -379,13 +467,10 @@
           remoteNames[conn.peer] = data.name;
           const rc = remoteCars[conn.peer];
           if (rc && !rc.userData.tag) {
-            const tag = createNameSprite(data.name, '#3498db');
-            tag.position.set(0, 2.7, 0);
+            const tag = createNameSprite(data.name, '#3498db'); tag.position.set(0, 2.7, 0);
             rc.add(tag); rc.userData.tag = tag;
           }
-          addChat('Sistem', `${data.name} şehre katıldı.`);
-          updatePlayersUI();
-          return;
+          addChat('Sistem', `${data.name} şehre katıldı.`); updatePlayersUI(); return;
         }
         if (data.type === 'chat') { addChat(data.name || conn.peer, data.msg); return; }
         const rc = remoteCars[conn.peer];
@@ -393,8 +478,7 @@
       });
       conn.on('close', () => {
         if (remoteCars[conn.peer]) { scene.remove(remoteCars[conn.peer]); delete remoteCars[conn.peer]; }
-        delete connections[conn.peer]; delete remoteNames[conn.peer];
-        updatePlayersUI();
+        delete connections[conn.peer]; delete remoteNames[conn.peer]; updatePlayersUI();
       });
     }
 
@@ -410,9 +494,9 @@
     const keys = { gas: false, brake: false, left: false, right: false };
     function bindBtn(id, key) {
       const el = document.getElementById(id);
-      el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); initAudio(); keys[key] = true; });
       el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
-      el.addEventListener('mousedown', () => keys[key] = true);
+      el.addEventListener('mousedown', () => { initAudio(); keys[key] = true; });
       el.addEventListener('mouseup', () => keys[key] = false);
       el.addEventListener('mouseleave', () => keys[key] = false);
     }
@@ -424,9 +508,14 @@
     function animate() {
       requestAnimationFrame(animate);
       const active = inCar ? car : player;
+
       if (inCar) {
-        if (keys.gas) speed += 0.045;
-        if (keys.brake) speed -= 0.045;
+        if (fuel > 0) {
+          if (keys.gas) { speed += 0.045; fuel = Math.max(0, fuel - 0.015); }
+          if (keys.brake) speed -= 0.045;
+        } else {
+          speed *= 0.92;
+        }
         speed *= 0.96;
         if (speed > 1.35) speed = 1.35;
         if (speed < -0.5) speed = -0.5;
@@ -440,6 +529,11 @@
         if (!hitsBuilding(nx, nz)) { car.position.x = nx; car.position.z = nz; }
         else { speed *= -0.3; }
         car.rotation.y = angle;
+
+        // Benzinlik kontrolü
+        if (Math.hypot(car.position.x - gasStationPos.x, car.position.z - gasStationPos.z) < 6) {
+          if (fuel < 99) { fuel = 100; showToast('⛽ Depo Doldu!'); playCash(); }
+        }
       } else {
         let move = 0;
         if (keys.gas) move = 0.25;
@@ -450,6 +544,21 @@
         const nz = player.position.z - Math.cos(player.rotation.y) * move;
         if (!hitsBuilding(nx, nz)) { player.position.x = nx; player.position.z = nz; }
       }
+
+      // Görev noktası kontrolü
+      const mp = missionPoints[missionIdx];
+      if (Math.hypot(active.position.x - mp.x, active.position.z - mp.z) < 6) {
+        money += 250;
+        document.getElementById('money').textContent = money;
+        showToast('💰 Görev Tamam! +250 ₺');
+        playCash();
+        missionIdx = (missionIdx + 1) % missionPoints.length;
+        missionRing.position.set(missionPoints[missionIdx].x, 0.1, missionPoints[missionIdx].z);
+      }
+
+      document.getElementById('fuel-text').textContent = Math.round(fuel);
+      document.getElementById('fuel-bar').style.width = fuel + '%';
+      document.getElementById('fuel-bar').style.background = fuel < 25 ? '#e74c3c' : '#f1c40f';
 
       aiCars.forEach(a => {
         if (a.axis === 'z') { a.mesh.position.z += a.speed; if (a.mesh.position.z > 280) a.mesh.position.z = -280; }
@@ -468,6 +577,7 @@
 
       document.getElementById('speed').textContent = inCar ? Math.round(Math.abs(speed) * 100) : 0;
 
+      // Radar
       mmCtx.clearRect(0, 0, 96, 96);
       mmCtx.fillStyle = '#1b2631'; mmCtx.fillRect(0, 0, 96, 96);
       const scale = 0.18;
@@ -477,14 +587,22 @@
         const bz = 48 + (b.z - active.position.z) * scale;
         mmCtx.fillRect(bx - 3, bz - 3, 6, 6);
       });
+      // Benzinlik (Sarı kare)
+      mmCtx.fillStyle = '#f1c40f';
+      mmCtx.fillRect(48 + (gasStationPos.x - active.position.x) * scale - 3, 48 + (gasStationPos.z - active.position.z) * scale - 3, 6, 6);
+      // Görev noktası (Yeşil halka)
+      mmCtx.strokeStyle = '#2ecc71'; mmCtx.lineWidth = 2;
+      mmCtx.beginPath();
+      mmCtx.arc(48 + (mp.x - active.position.x) * scale, 48 + (mp.z - active.position.z) * scale, 4, 0, Math.PI * 2);
+      mmCtx.stroke();
+      // Diğer oyuncular
       mmCtx.fillStyle = '#3498db';
       Object.values(remoteCars).forEach(rc => {
-        const rx = 48 + (rc.position.x - active.position.x) * scale;
-        const rz = 48 + (rc.position.z - active.position.z) * scale;
-        mmCtx.beginPath(); mmCtx.arc(rx, rz, 3, 0, Math.PI * 2); mmCtx.fill();
+        mmCtx.beginPath(); mmCtx.arc(48 + (rc.position.x - active.position.x) * scale, 48 + (rc.position.z - active.position.z) * scale, 3, 0, Math.PI * 2); mmCtx.fill();
       });
-      mmCtx.fillStyle = '#2ecc71';
-      mmCtx.beginPath(); mmCtx.arc(48, 48, 3.5, 0, Math.PI * 2); mmCtx.fill();
+      // Sen
+      mmCtx.fillStyle = '#ffffff';
+      mmCtx.beginPath(); mmCtx.arc(48, 48, 3, 0, Math.PI * 2); mmCtx.fill();
 
       renderer.render(scene, camera);
     }
