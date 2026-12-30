@@ -7,6 +7,23 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
     body { overflow: hidden; background: #111; font-family: sans-serif; }
+    #name-overlay {
+      position: fixed; inset: 0; background: rgba(10,15,25,0.92); z-index: 100;
+      display: flex; align-items: center; justify-content: center;
+    }
+    #name-card {
+      background: #1c2833; border: 2px solid #2ecc71; border-radius: 14px;
+      padding: 22px; width: 280px; text-align: center; color: #fff;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    #name-card input {
+      padding: 10px; border-radius: 8px; border: 1px solid #555;
+      background: #0f172a; color: #fff; font-size: 15px; text-align: center;
+    }
+    #name-card button {
+      padding: 10px; border-radius: 8px; border: none; background: #2ecc71;
+      color: #000; font-weight: bold; font-size: 15px; cursor: pointer;
+    }
     #hud {
       position: fixed; top: 10px; left: 10px; color: #fff;
       background: rgba(0,0,0,0.72); padding: 8px 12px; border-radius: 10px;
@@ -33,6 +50,7 @@
       color: #000; font-weight: bold; font-size: 11px; cursor: pointer;
     }
     #time-btn { background: #34495e !important; color: #fff !important; }
+    #players-list { font-size: 10px; color: #a3e4d7; max-height: 45px; overflow-y: auto; }
     #chat-box {
       position: fixed; bottom: 96px; left: 50%; transform: translateX(-50%);
       width: 240px; z-index: 10; display: flex; flex-direction: column; gap: 4px;
@@ -72,6 +90,15 @@
   </style>
 </head>
 <body>
+  <div id="name-overlay">
+    <div id="name-card">
+      <h3>Bursa Online</h3>
+      <p style="font-size:12px;color:#bbb;">Oyunda görünecek ismini yaz</p>
+      <input type="text" id="player-name-input" placeholder="Örn: Kubilay" maxlength="16">
+      <button id="start-btn">Oyuna Başla</button>
+    </div>
+  </div>
+
   <div id="hud">
     <b>Bursa Online</b> <span style="color:#2ecc71;">● 16 BRS 16</span><br>
     <span id="mode-label">Araçta</span> | Hız: <span id="speed">0</span> km/h<br>
@@ -86,6 +113,7 @@
     <button id="connect-btn">Odaya Bağlan</button>
     <button id="time-btn">🌙 Gece / Gündüz</button>
     <div id="mp-status" style="color:#ccc;">Tek başınasın</div>
+    <div id="players-list"></div>
   </div>
 
   <div id="chat-box">
@@ -111,6 +139,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
   <script>
+    let myName = 'Oyuncu';
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x87ceeb);
     scene.fog = new THREE.Fog(0x87ceeb, 90, 290);
@@ -120,7 +149,6 @@
     renderer.setSize(window.innerWidth, window.innerHeight);
     document.body.appendChild(renderer.domElement);
 
-    // Işıklar (Gece / Gündüz için)
     const ambient = new THREE.AmbientLight(0xffffff, 0.75);
     scene.add(ambient);
     const sun = new THREE.DirectionalLight(0xffffff, 0.85);
@@ -132,29 +160,22 @@
     document.getElementById('time-btn').addEventListener('click', () => {
       isNight = !isNight;
       if (isNight) {
-        scene.background.setHex(0x0b132b);
-        scene.fog.color.setHex(0x0b132b);
-        ambient.intensity = 0.25;
-        sun.intensity = 0.2;
+        scene.background.setHex(0x0b132b); scene.fog.color.setHex(0x0b132b);
+        ambient.intensity = 0.25; sun.intensity = 0.2;
         lampBulbs.forEach(b => b.material.color.setHex(0xffe066));
       } else {
-        scene.background.setHex(0x87ceeb);
-        scene.fog.color.setHex(0x87ceeb);
-        ambient.intensity = 0.75;
-        sun.intensity = 0.85;
+        scene.background.setHex(0x87ceeb); scene.fog.color.setHex(0x87ceeb);
+        ambient.intensity = 0.75; sun.intensity = 0.85;
         lampBulbs.forEach(b => b.material.color.setHex(0x999999));
       }
     });
 
-    // Zemin
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(640, 640),
       new THREE.MeshLambertMaterial({ color: 0x555555 })
     );
-    ground.rotation.x = -Math.PI / 2;
-    scene.add(ground);
+    ground.rotation.x = -Math.PI / 2; scene.add(ground);
 
-    // Şeritli Yollar & Sokak Lambaları
     const roadMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
     const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const poleMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
@@ -171,8 +192,6 @@
         const l2 = new THREE.Mesh(new THREE.PlaneGeometry(5, 0.4), lineMat);
         l2.rotation.x = -Math.PI / 2; l2.position.set(d, 0.04, i); scene.add(l2);
       }
-
-      // Sokak lambaları
       for (let d = -180; d <= 180; d += 60) {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 6, 8), poleMat);
         pole.position.set(i + 8, 3, d + 8); scene.add(pole);
@@ -182,7 +201,6 @@
       }
     }
 
-    // Binalar + Çarpışma Kutuları
     const buildingBoxes = [];
     const buildingColors = [0xd9c3a3, 0xc8b5a6, 0xb5bec9, 0xe0d6c3, 0x9fa8a3, 0xd4a373];
     const windowMat = new THREE.MeshBasicMaterial({ color: 0x3a6ea5 });
@@ -194,10 +212,8 @@
           new THREE.BoxGeometry(30, h, 30),
           new THREE.MeshLambertMaterial({ color: buildingColors[Math.floor(Math.random() * buildingColors.length)] })
         );
-        b.position.set(x, h / 2, z);
-        scene.add(b);
+        b.position.set(x, h / 2, z); scene.add(b);
         buildingBoxes.push({ x, z, half: 16.8 });
-
         for (let wy = 4; wy < h - 3; wy += 5) {
           const w1 = new THREE.Mesh(new THREE.PlaneGeometry(24, 1.8), windowMat);
           w1.position.set(x, wy, z + 15.05); scene.add(w1);
@@ -215,20 +231,32 @@
       return false;
     }
 
-    // Araba Oluşturucu
+    function createNameSprite(text, color) {
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillRect(10, 10, 236, 44);
+      ctx.strokeStyle = color || '#2ecc71'; ctx.lineWidth = 3;
+      ctx.strokeRect(10, 10, 236, 44);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 26px sans-serif';
+      ctx.textAlign = 'center'; ctx.fillText(text, 128, 41);
+      const tex = new THREE.CanvasTexture(c);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+      sprite.scale.set(4.2, 1.05, 1);
+      return sprite;
+    }
+
     function createCar(colorHex) {
       const group = new THREE.Group();
       const body = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.85, 4.6), new THREE.MeshLambertMaterial({ color: colorHex }));
       body.position.y = 0.75; group.add(body);
       const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.7, 2.3), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }));
       cabin.position.set(0, 1.45, -0.15); group.add(cabin);
-
       const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.35, 16);
       const wheelMat = new THREE.MeshLambertMaterial({ color: 0x111111 });
       [[-1.1,0.42,1.4],[1.1,0.42,1.4],[-1.1,0.42,-1.4],[1.1,0.42,-1.4]].forEach(p => {
         const w = new THREE.Mesh(wheelGeo, wheelMat); w.rotation.z = Math.PI / 2; w.position.set(p[0], p[1], p[2]); group.add(w);
       });
-
       const lightGeo = new THREE.BoxGeometry(0.45, 0.22, 0.1);
       const frontMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
       const fl1 = new THREE.Mesh(lightGeo, frontMat); fl1.position.set(-0.7, 0.8, -2.32); group.add(fl1);
@@ -236,7 +264,6 @@
       const rearMat = new THREE.MeshBasicMaterial({ color: 0xe74c3c });
       const rl1 = new THREE.Mesh(lightGeo, rearMat); rl1.position.set(-0.7, 0.8, 2.32); group.add(rl1);
       const rl2 = new THREE.Mesh(lightGeo, rearMat); rl2.position.set(0.7, 0.8, 2.32); group.add(rl2);
-
       const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 32;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 128, 32);
@@ -247,19 +274,18 @@
       return group;
     }
 
-    // Yaya Karakter (Arabadan inince)
     const player = new THREE.Group();
     const pBody = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.1, 0.5), new THREE.MeshLambertMaterial({ color: 0x2ecc71 }));
     pBody.position.y = 1.0; player.add(pBody);
     const pHead = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
     pHead.position.y = 1.85; player.add(pHead);
-    player.visible = false;
-    scene.add(player);
+    player.visible = false; scene.add(player);
 
     const car = createCar(0x2ecc71);
     scene.add(car);
+    let myTagCar = null;
+    let myTagPlayer = null;
 
-    // Yapay Zeka (AI) Sivil Trafik Arabaları
     const aiCars = [];
     const aiColors = [0xe74c3c, 0xf1c40f, 0xffffff, 0x9b59b6, 0x34495e];
     for (let i = 0; i < 6; i++) {
@@ -276,41 +302,61 @@
     let inCar = true;
     document.getElementById('toggle-car').addEventListener('click', () => {
       if (inCar) {
-        inCar = false;
-        player.visible = true;
+        inCar = false; player.visible = true;
         player.position.set(car.position.x + 2.5, 0, car.position.z);
-        player.rotation.y = car.rotation.y;
-        speed = 0;
+        player.rotation.y = car.rotation.y; speed = 0;
         document.getElementById('mode-label').textContent = 'Yürüyorsun';
       } else {
-        const dist = player.position.distanceTo(car.position);
-        if (dist < 6) {
-          inCar = true;
-          player.visible = false;
+        if (player.position.distanceTo(car.position) < 6) {
+          inCar = true; player.visible = false;
           document.getElementById('mode-label').textContent = 'Araçta';
         }
       }
     });
 
-    // Multiplayer (PeerJS) + Sohbet
     const peer = new Peer(Math.random().toString(36).substring(2, 7).toUpperCase());
     const connections = {};
     const remoteCars = {};
+    const remoteNames = {};
+
+    function updatePlayersUI() {
+      const list = document.getElementById('players-list');
+      const names = [`● ${myName} (Sen)`];
+      Object.keys(connections).forEach(pid => {
+        names.push(`● ${remoteNames[pid] || pid}`);
+      });
+      list.innerHTML = names.join('<br>');
+      document.getElementById('online-count').textContent = 1 + Object.keys(connections).length;
+    }
+
+    document.getElementById('start-btn').addEventListener('click', () => {
+      const val = document.getElementById('player-name-input').value.trim();
+      myName = val || 'Bursalı';
+      document.getElementById('name-overlay').style.display = 'none';
+      if (myTagCar) car.remove(myTagCar);
+      myTagCar = createNameSprite(myName, '#2ecc71');
+      myTagCar.position.set(0, 2.7, 0);
+      car.add(myTagCar);
+      if (myTagPlayer) player.remove(myTagPlayer);
+      myTagPlayer = createNameSprite(myName, '#2ecc71');
+      myTagPlayer.position.set(0, 2.8, 0);
+      player.add(myTagPlayer);
+      updatePlayersUI();
+    });
 
     function addChat(sender, text) {
       const log = document.getElementById('chat-log');
       const div = document.createElement('div');
       div.innerHTML = `<b style="color:#2ecc71;">${sender}:</b> ${text}`;
-      log.appendChild(div);
-      log.scrollTop = log.scrollHeight;
+      log.appendChild(div); log.scrollTop = log.scrollHeight;
     }
 
     document.getElementById('chat-send').addEventListener('click', () => {
       const inp = document.getElementById('chat-input');
       const msg = inp.value.trim();
       if (!msg) return;
-      addChat('Sen', msg);
-      Object.values(connections).forEach(c => { if (c.open) c.send({ type: 'chat', msg }); });
+      addChat(myName, msg);
+      Object.values(connections).forEach(c => { if (c.open) c.send({ type: 'chat', name: myName, msg }); });
       inp.value = '';
     });
 
@@ -323,20 +369,32 @@
           remoteCars[conn.peer] = createCar(0x3498db);
           scene.add(remoteCars[conn.peer]);
         }
+        conn.send({ type: 'hello', name: myName });
         document.getElementById('mp-status').textContent = 'Bağlandı!';
         document.getElementById('mp-status').style.color = '#2ecc71';
-        document.getElementById('online-count').textContent = 1 + Object.keys(connections).length;
-        addChat('Sistem', `${conn.peer} şehre katıldı.`);
+        updatePlayersUI();
       });
       conn.on('data', (data) => {
-        if (data.type === 'chat') { addChat(conn.peer, data.msg); return; }
+        if (data.type === 'hello') {
+          remoteNames[conn.peer] = data.name;
+          const rc = remoteCars[conn.peer];
+          if (rc && !rc.userData.tag) {
+            const tag = createNameSprite(data.name, '#3498db');
+            tag.position.set(0, 2.7, 0);
+            rc.add(tag); rc.userData.tag = tag;
+          }
+          addChat('Sistem', `${data.name} şehre katıldı.`);
+          updatePlayersUI();
+          return;
+        }
+        if (data.type === 'chat') { addChat(data.name || conn.peer, data.msg); return; }
         const rc = remoteCars[conn.peer];
         if (rc) { rc.position.set(data.x, 0, data.z); rc.rotation.y = data.a; }
       });
       conn.on('close', () => {
         if (remoteCars[conn.peer]) { scene.remove(remoteCars[conn.peer]); delete remoteCars[conn.peer]; }
-        delete connections[conn.peer];
-        document.getElementById('online-count').textContent = 1 + Object.keys(connections).length;
+        delete connections[conn.peer]; delete remoteNames[conn.peer];
+        updatePlayersUI();
       });
     }
 
@@ -349,7 +407,6 @@
       }
     });
 
-    // Kontroller
     const keys = { gas: false, brake: false, left: false, right: false };
     function bindBtn(id, key) {
       const el = document.getElementById(id);
@@ -361,15 +418,12 @@
     }
     bindBtn('gas', 'gas'); bindBtn('brake', 'brake'); bindBtn('left', 'left'); bindBtn('right', 'right');
 
-    let speed = 0;
-    let angle = 0;
+    let speed = 0; let angle = 0;
     const mmCtx = document.getElementById('minimap').getContext('2d');
 
     function animate() {
       requestAnimationFrame(animate);
-
       const active = inCar ? car : player;
-
       if (inCar) {
         if (keys.gas) speed += 0.045;
         if (keys.brake) speed -= 0.045;
@@ -397,22 +451,14 @@
         if (!hitsBuilding(nx, nz)) { player.position.x = nx; player.position.z = nz; }
       }
 
-      // AI Trafik Hareketi
       aiCars.forEach(a => {
-        if (a.axis === 'z') {
-          a.mesh.position.z += a.speed;
-          if (a.mesh.position.z > 280) a.mesh.position.z = -280;
-        } else {
-          a.mesh.position.x += a.speed;
-          if (a.mesh.position.x > 280) a.mesh.position.x = -280;
-        }
+        if (a.axis === 'z') { a.mesh.position.z += a.speed; if (a.mesh.position.z > 280) a.mesh.position.z = -280; }
+        else { a.mesh.position.x += a.speed; if (a.mesh.position.x > 280) a.mesh.position.x = -280; }
       });
 
-      // Multiplayer konum gönderimi
       const payload = { type: 'pos', x: active.position.x, z: active.position.z, a: active.rotation.y };
       Object.values(connections).forEach(conn => { if (conn.open) conn.send(payload); });
 
-      // Kamera takibi
       const distBack = inCar ? 12 : 7;
       const camH = inCar ? 6.2 : 4.2;
       const camX = active.position.x + Math.sin(active.rotation.y) * distBack;
@@ -422,7 +468,6 @@
 
       document.getElementById('speed').textContent = inCar ? Math.round(Math.abs(speed) * 100) : 0;
 
-      // Mini Harita (Radar) çizimi
       mmCtx.clearRect(0, 0, 96, 96);
       mmCtx.fillStyle = '#1b2631'; mmCtx.fillRect(0, 0, 96, 96);
       const scale = 0.18;
